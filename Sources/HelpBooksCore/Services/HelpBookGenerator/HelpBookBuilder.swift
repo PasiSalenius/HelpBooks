@@ -101,6 +101,13 @@ public class HelpBookBuilder {
         // Phase 3.8: Generate Table of Contents
         try tocGenerator.generate(project: project, at: bundleURL)
 
+        // Phase 3.9: Make topic pages opened on their own (e.g. from search
+        // results) reload inside the frame page so the sidebar is shown
+        if project.metadata.navigationMode == .history {
+            let lprojURL = bundleURL.appendingPathComponent("Contents/Resources/en.lproj")
+            try frameGenerator.injectFrameRedirects(in: lprojURL)
+        }
+
         // Phase 4: Copy assets
         currentPhase = .copyingAssets(current: 0, total: project.assets.count)
         try copyAssets(project, bundleURL)

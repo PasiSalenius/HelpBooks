@@ -219,7 +219,7 @@ After generating your Help Book:
 The generated `index.html` shows the sidebar next to an iframe that holds the current topic.
 
 - **`frame`** — Topics load inside the iframe and the page around them never reloads. The sidebar keeps its state without any extra work. However, the Help Viewer (the Tips app on current macOS) never sees topic changes: its **Back** button jumps out of your book to Apple's help start page, and **Forward** stays disabled.
-- **`history`** (default) — Each click on a sidebar link or on a link inside a topic loads `index.html?page=<topic>` as a new page. The Help Viewer records these loads, so **Back/Forward** move between topics in your book. The sidebar's scroll position, collapsed sections and width are saved in `localStorage` and restored when the next page loads.
+- **`history`** (default) — Each click on a sidebar link or on a link inside a topic loads `index.html?page=<topic>` as a new page. The Help Viewer records these loads, so **Back/Forward** move between topics in your book. The sidebar's scroll position, collapsed sections and width are saved in `localStorage` and restored when the next page loads. When a topic is opened on its own (for example from a Help Viewer search result), it reloads inside `index.html` so the sidebar is shown, keeping any `#anchor`.
 
 To keep topics inside the iframe instead:
 

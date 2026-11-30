@@ -457,6 +457,8 @@ class FrameGenerator {
                 if (hash && hash.length > 1) {
                     // Remove the # symbol
                     const targetPage = hash.substring(1);
+                    // Only hashes naming a page (e.g. #guides/intro.html), not anchors
+                    if (!/\\.html?(#|$)/i.test(targetPage)) return;
                     // Load the target page in the iframe
                     contentFrame.src = targetPage;
                     // Clean up the URL by removing the hash (optional)
@@ -516,6 +518,53 @@ class FrameGenerator {
             });
         })();
         </script>
+        """
+    }
+
+    // MARK: - Frame Redirects
+
+    /// Adds a script to every topic page in `lprojURL` that, when the page is
+    /// opened on its own (e.g. from a Help Viewer search result), reloads it
+    /// inside the frame page so the sidebar is shown.
+    func injectFrameRedirects(in lprojURL: URL, framePageName: String = "index.html") throws {
+        let fileManager = FileManager.default
+        guard let enumerator = fileManager.enumerator(at: lprojURL, includingPropertiesForKeys: [.isRegularFileKey]) else {
+            return
+        }
+        let excluded: Set<String> = [framePageName, "toc.html"]
+        let rootPath = lprojURL.standardizedFileURL.path
+
+        for case let fileURL as URL in enumerator {
+            guard fileURL.pathExtension.lowercased() == "html" else { continue }
+            let filePath = fileURL.standardizedFileURL.path
+            guard filePath.hasPrefix(rootPath + "/") else { continue }
+            let relativePath = String(filePath.dropFirst(rootPath.count + 1))
+            if excluded.contains(relativePath) { continue }
+
+            var html = try String(contentsOf: fileURL, encoding: .utf8)
+            let depth = relativePath.split(separator: "/").count - 1
+            let script = buildFrameRedirectScript(
+                pagePath: relativePath,
+                framePagePath: String(repeating: "../", count: depth) + framePageName
+            )
+            guard let insertAt = redirectInsertionPoint(in: html) else { continue }
+            html.insert(contentsOf: script, at: insertAt)
+            try html.write(to: fileURL, atomically: true, encoding: .utf8)
+        }
+    }
+
+    /// After `<meta charset>` if present, otherwise right after `<head>`.
+    private func redirectInsertionPoint(in html: String) -> String.Index? {
+        guard let headRange = html.range(of: "<head>", options: .caseInsensitive) else { return nil }
+        if let charsetRange = html.range(of: #"<meta charset="[^"]*"\s*/?>"#, options: [.regularExpression, .caseInsensitive], range: headRange.upperBound..<html.endIndex) {
+            return charsetRange.upperBound
+        }
+        return headRange.upperBound
+    }
+
+    private func buildFrameRedirectScript(pagePath: String, framePagePath: String) -> String {
+        """
+        <script>(function(){if(window.top!==window.self)return;window.location.replace('\(escapeJS(framePagePath))?page='+encodeURIComponent('\(escapeJS(pagePath))'+window.location.hash));})();</script>
         """
     }
 
