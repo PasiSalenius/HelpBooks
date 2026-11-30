@@ -13,6 +13,7 @@ struct CLIConfig: Codable {
     var theme: String?
     var customCssPath: String?
     var baseURL: String?
+    var navigationMode: String?
 
     func save(to path: String) throws {
         let encoder = JSONEncoder()

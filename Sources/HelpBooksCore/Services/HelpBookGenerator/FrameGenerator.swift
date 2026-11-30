@@ -25,7 +25,8 @@ class FrameGenerator {
             title: project.metadata.helpBookTitle,
             sidebarHTML: sidebarHTML,
             sidebarJS: sidebarJS,
-            defaultContentPath: defaultContentPath
+            defaultContentPath: defaultContentPath,
+            navigationMode: project.metadata.navigationMode
         )
     }
 
@@ -35,20 +36,36 @@ class FrameGenerator {
         title: String,
         sidebarHTML: String,
         sidebarJS: String,
-        defaultContentPath: String
+        defaultContentPath: String,
+        navigationMode: NavigationMode
     ) -> String {
-        """
+        let iframeHTML: String
+        let historyScript: String
+        switch navigationMode {
+        case .frame:
+            iframeHTML = buildIframe(src: defaultContentPath)
+            historyScript = ""
+        case .history:
+            // The iframe gets its src from the ?page= query parameter, so it is set
+            // by an inline script right after the element to avoid loading the
+            // default page first.
+            iframeHTML = buildIframe(src: nil) + "\n" + buildHistoryBootstrapScript(defaultContentPath: defaultContentPath)
+            historyScript = buildHistoryNavigationScript()
+        }
+
+        return """
         <!DOCTYPE html>
         <html lang="en">
         \(buildHead(title: title))
         <body>
             \(sidebarHTML)
             \(buildResizeHandle())
-            \(buildIframe(src: defaultContentPath))
+            \(iframeHTML)
             \(sidebarJS)
             \(buildHashNavigationScript())
             \(buildNavigationScript())
             \(buildResizeScript())
+            \(historyScript)
         </body>
         </html>
         """
@@ -75,9 +92,10 @@ class FrameGenerator {
         """
     }
 
-    private func buildIframe(src: String) -> String {
-        """
-        <iframe id="content-frame" name="content-frame" src="\(escapeHTML(src))" title="Help Content"></iframe>
+    private func buildIframe(src: String?) -> String {
+        let srcAttribute = src.map { " src=\"\(escapeHTML($0))\"" } ?? ""
+        return """
+        <iframe id="content-frame" name="content-frame"\(srcAttribute) title="Help Content"></iframe>
         """
     }
 
@@ -225,8 +243,9 @@ class FrameGenerator {
             // Update current page highlighting when iframe navigates
             function updateCurrentPageHighlight() {
                 try {
-                    const iframeSrc = contentFrame.contentWindow.location.pathname;
-                    const filename = iframeSrc.split('/').pop();
+                    // Compare full paths: the same filename (e.g. _index.html) can
+                    // appear in several sections.
+                    const currentPath = contentFrame.contentWindow.location.pathname;
 
                     // Remove all current-page classes
                     sidebar.querySelectorAll('a.current-page').forEach(link => {
@@ -237,9 +256,7 @@ class FrameGenerator {
                     let currentLink = null;
                     orderedItems.forEach((item, index) => {
                         if (item.tagName === 'A') {
-                            const href = item.getAttribute('href');
-                            const linkFilename = href.split('/').pop();
-                            if (linkFilename === filename) {
+                            if (new URL(item.href).pathname === currentPath) {
                                 item.classList.add('current-page');
                                 currentLink = item;
                                 focusedIndex = index;
@@ -370,7 +387,11 @@ class FrameGenerator {
                 if (focusedIndex < 0) return;
                 const item = orderedItems[focusedIndex];
                 if (item.tagName === 'A') {
-                    contentFrame.src = item.getAttribute('href');
+                    if (window.helpBooksNavigate) {
+                        window.helpBooksNavigate(item.href);
+                    } else {
+                        contentFrame.src = item.getAttribute('href');
+                    }
                 } else if (item.classList.contains('toc-section-header') && item.hasAttribute('onclick')) {
                     toggleSection(item);
                 }
@@ -498,7 +519,137 @@ class FrameGenerator {
         """
     }
 
+    // MARK: - History Navigation Mode
+
+    /// Runs right after the iframe element: picks the page from `?page=`, and
+    /// restores the sidebar state before first paint.
+    private func buildHistoryBootstrapScript(defaultContentPath: String) -> String {
+        """
+        <script>
+        (function() {
+            'use strict';
+            const contentFrame = document.getElementById('content-frame');
+            const sidebar = document.getElementById('help-sidebar');
+            const params = new URLSearchParams(window.location.search);
+            const page = params.get('page');
+            // Only accept relative paths inside the book
+            const isSafe = page && !/^[a-z][a-z0-9+.-]*:/i.test(page) && !page.startsWith('/') && !page.startsWith('//');
+            contentFrame.src = isSafe ? page : '\(escapeJS(defaultContentPath))';
+
+            // Restore sidebar state saved before the previous navigation
+            let state = null;
+            try { state = JSON.parse(localStorage.getItem('helpbooks-sidebar-state') || 'null'); } catch (e) {}
+            if (!state) return;
+            const headers = sidebar.querySelectorAll('.toc-section-header');
+            headers.forEach(function(header, index) {
+                if (!(state.collapsed && state.collapsed[index])) return;
+                const content = header.parentElement.querySelector('.toc-section-content');
+                if (!content) return;
+                header.setAttribute('aria-expanded', 'false');
+                const disclosure = header.querySelector('.disclosure-button');
+                if (disclosure) disclosure.textContent = '\\u25B6';
+                content.style.display = 'none';
+            });
+            if (state.width) sidebar.style.flexBasis = state.width;
+            sidebar.scrollTop = state.scroll || 0;
+        })();
+        </script>
+        """
+    }
+
+    /// Turns sidebar and in-content link clicks into top-level navigations to
+    /// `index.html?page=…` so the Help Viewer records them in its history.
+    private func buildHistoryNavigationScript() -> String {
+        """
+        <script>
+        (function() {
+            'use strict';
+            const STATE_KEY = 'helpbooks-sidebar-state';
+            const contentFrame = document.getElementById('content-frame');
+            const sidebar = document.getElementById('help-sidebar');
+            const framePagePath = window.location.pathname;
+            const bookRoot = framePagePath.substring(0, framePagePath.lastIndexOf('/') + 1);
+
+            function saveSidebarState() {
+                try {
+                    const headers = sidebar.querySelectorAll('.toc-section-header');
+                    localStorage.setItem(STATE_KEY, JSON.stringify({
+                        scroll: sidebar.scrollTop,
+                        width: sidebar.style.flexBasis || '',
+                        collapsed: Array.prototype.map.call(headers, function(h) {
+                            return h.getAttribute('aria-expanded') === 'false';
+                        })
+                    }));
+                } catch (e) {}
+            }
+
+            // Returns the page path relative to the frame page, or null if the URL
+            // points outside the book (or is the frame page itself).
+            function bookRelativePath(url) {
+                let target;
+                try { target = new URL(url, window.location.href); } catch (e) { return null; }
+                if (target.protocol !== window.location.protocol || target.host !== window.location.host) return null;
+                if (!target.pathname.startsWith(bookRoot) || target.pathname === framePagePath) return null;
+                return decodeURIComponent(target.pathname.substring(bookRoot.length)) + target.hash;
+            }
+
+            function navigate(url) {
+                const page = bookRelativePath(url);
+                if (page === null) return false;
+                saveSidebarState();
+                window.location.href = framePagePath + '?page=' + encodeURIComponent(page);
+                return true;
+            }
+            window.helpBooksNavigate = navigate;
+
+            function isPlainClick(e) {
+                return e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+            }
+
+            // Sidebar links (capture phase, before the existing handlers)
+            sidebar.addEventListener('click', function(e) {
+                const link = e.target.closest && e.target.closest('a[href]');
+                if (!link || !isPlainClick(e)) return;
+                if (navigate(link.href)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }, true);
+
+            // Links inside the content page
+            contentFrame.addEventListener('load', function() {
+                let doc;
+                try { doc = contentFrame.contentDocument; } catch (e) { return; }
+                if (!doc) return;
+                doc.addEventListener('click', function(e) {
+                    const link = e.target.closest && e.target.closest('a[href]');
+                    if (!link || !isPlainClick(e) || link.target === '_blank') return;
+                    const href = link.getAttribute('href') || '';
+                    if (href.startsWith('#')) return; // in-page anchor
+                    if (navigate(link.href)) e.preventDefault();
+                }, true);
+            });
+
+            let scrollTimer = null;
+            sidebar.addEventListener('scroll', function() {
+                clearTimeout(scrollTimer);
+                scrollTimer = setTimeout(saveSidebarState, 150);
+            });
+            document.addEventListener('mouseup', saveSidebarState); // after resizing
+            window.addEventListener('pagehide', saveSidebarState);
+        })();
+        </script>
+        """
+    }
+
     // MARK: - Utilities
+
+    private func escapeJS(_ string: String) -> String {
+        string
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "'", with: "\\'")
+            .replacingOccurrences(of: "<", with: "\\u003C")
+    }
 
     private func escapeHTML(_ string: String) -> String {
         string

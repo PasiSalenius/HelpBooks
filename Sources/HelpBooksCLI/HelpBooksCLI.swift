@@ -150,7 +150,8 @@ class HelpBooksCLI {
             developmentRegion: existingConfig?.developmentRegion ?? "en",
             theme: theme,
             customCssPath: customCssPath,
-            baseURL: baseURL.isEmpty ? nil : baseURL
+            baseURL: baseURL.isEmpty ? nil : baseURL,
+            navigationMode: existingConfig?.navigationMode
         )
 
         try config.save(to: configPath)
@@ -299,6 +300,15 @@ class HelpBooksCLI {
         // Set base URL if specified
         if let baseURL = config.baseURL {
             project.metadata.baseURL = baseURL
+        }
+
+        // Set navigation mode if specified
+        if let modeString = config.navigationMode {
+            guard let mode = NavigationMode(rawValue: modeString) else {
+                let valid = NavigationMode.allCases.map { $0.rawValue }.joined(separator: ", ")
+                throw CLIError.invalidConfig("Unknown navigationMode '\(modeString)'. Valid values: \(valid)")
+            }
+            project.metadata.navigationMode = mode
         }
 
         // Set theme if specified

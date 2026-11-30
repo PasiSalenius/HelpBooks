@@ -100,6 +100,7 @@ The `helpbooks.json` configuration file supports the following fields:
 - `theme` - Visual theme: `Modern`, `Mavericks`, `Tiger`, or `Custom`
 - `customCssPath` - Path to custom CSS file (when theme is `Custom`)
 - `baseURL` - Base URL for automatic link conversion (optional). Links starting with this URL are converted to relative paths. Example: `https://example.com/docs`
+- `navigationMode` - How topic navigation works (optional): `history` (default) or `frame`. See [Navigation Modes](#navigation-modes).
 
 ## Content Structure
 
@@ -212,6 +213,29 @@ After generating your Help Book:
    ```
 
 3. **Build and Run** - Your help book will appear in the Help menu
+
+## Navigation Modes
+
+The generated `index.html` shows the sidebar next to an iframe that holds the current topic.
+
+- **`frame`** — Topics load inside the iframe and the page around them never reloads. The sidebar keeps its state without any extra work. However, the Help Viewer (the Tips app on current macOS) never sees topic changes: its **Back** button jumps out of your book to Apple's help start page, and **Forward** stays disabled.
+- **`history`** (default) — Each click on a sidebar link or on a link inside a topic loads `index.html?page=<topic>` as a new page. The Help Viewer records these loads, so **Back/Forward** move between topics in your book. The sidebar's scroll position, collapsed sections and width are saved in `localStorage` and restored when the next page loads.
+
+To keep topics inside the iframe instead:
+
+```json
+{
+  "navigationMode": "frame"
+}
+```
+
+### Help Viewer (Tips) notes
+
+Behavior observed in Tips on macOS 27:
+
+- **Sidebar toolbar button**: Tips' native sidebar only works for Apple's own online books. For a third-party book the button stays disabled, and View ▸ Show Sidebar too. Tips injects a `window.HelpViewer` object with calls such as `showTOCButton()` that can enable the button, but clicking it never reaches the page. HelpBooks therefore leaves the button alone and draws its own sidebar.
+- **Home button**: always opens Tips' start page. A book can't change this.
+- **Caching**: Tips copies each book into `~/Library/Group Containers/group.com.apple.helpviewer.content/Library/Caches/` and can keep showing that old copy after you rebuild. Raising `CFBundleVersion` in the app and the help bundle makes Tips copy it again. During development you can also quit Tips, delete your book's folder from that cache, and change the version. If Tips then shows "The selected content is currently unavailable", open Help once more.
 
 ## Extending for Other Static Site Generators
 

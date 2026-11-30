@@ -6,6 +6,17 @@ public enum HelpBookTheme: String, Codable, CaseIterable {
     case tiger = "Tiger"
 }
 
+/// How topic navigation is handled in the generated frame page.
+public enum NavigationMode: String, Codable, CaseIterable {
+    /// Topics load inside the content iframe; the frame page never reloads.
+    /// The viewer's Back/Forward buttons do not see topic changes.
+    case frame = "frame"
+    /// Every topic change is a top-level navigation to `index.html?page=…`, so the
+    /// Help Viewer (Tips) records it and its Back/Forward buttons work inside the book.
+    /// Sidebar scroll position, collapsed sections and width are restored after each load.
+    case history = "history"
+}
+
 public struct HelpBookMetadata: Codable {
     // Bundle Info
     public var bundleIdentifier: String
@@ -30,6 +41,9 @@ public struct HelpBookMetadata: Codable {
 
     // Theme Settings
     public var theme: HelpBookTheme = .modern
+
+    // Navigation
+    public var navigationMode: NavigationMode = .history
 
     // Link Rewriting
     public var baseURL: String = ""
