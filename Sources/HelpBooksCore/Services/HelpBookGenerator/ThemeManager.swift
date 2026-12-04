@@ -38,11 +38,21 @@ class ThemeManager {
 
         html, body {
             overflow-x: hidden;
+            overflow-x: clip;
             max-width: 100%;
         }
 
         * {
             box-sizing: border-box;
+        }
+
+        :root {
+            --header-bar-height: 44px;
+        }
+
+        html {
+            scroll-padding-top: var(--header-bar-height);
+            overscroll-behavior: none;
         }
 
         body {
@@ -101,7 +111,13 @@ class ThemeManager {
         }
 
         .sidebar-header {
-            padding: 16px;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            min-height: var(--header-bar-height);
+            display: flex;
+            align-items: center;
+            padding: 0 16px;
             border-bottom: 1px solid #d2d2d7;
             background: #ffffff;
         }
@@ -254,13 +270,21 @@ class ThemeManager {
 
         /* Breadcrumb Navigation */
         .breadcrumb {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: #ffffff;
             margin-bottom: 6px;
-            padding: 8px 24px;
+            min-height: var(--header-bar-height);
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
             border-bottom: 1px solid #d2d2d7;
         }
 
         @media (prefers-color-scheme: dark) {
             .breadcrumb {
+                background: #1d1d1f;
                 border-bottom-color: #38383a;
             }
         }
@@ -610,11 +634,21 @@ class ThemeManager {
 
         html, body {
             overflow-x: hidden;
+            overflow-x: clip;
             max-width: 100%;
         }
 
         * {
             box-sizing: border-box;
+        }
+
+        :root {
+            --header-bar-height: 36px;
+        }
+
+        html {
+            scroll-padding-top: var(--header-bar-height);
+            overscroll-behavior: none;
         }
 
         body {
@@ -661,7 +695,13 @@ class ThemeManager {
         }
 
         .sidebar-header {
-            padding: 12px 14px;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            min-height: var(--header-bar-height);
+            display: flex;
+            align-items: center;
+            padding: 0 14px;
             border-bottom: 1px solid #c0c0c0;
             background: linear-gradient(to bottom, #fdfdfd 0%, #f0f0f0 100%);
             box-shadow: inset 0 1px 0 #ffffff;
@@ -787,8 +827,15 @@ class ThemeManager {
 
         /* Breadcrumb Navigation */
         .breadcrumb {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: #ffffff;
             margin-bottom: 4px;
-            padding: 6px 20px;
+            min-height: var(--header-bar-height);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
             border-bottom: 1px solid #d5d5d5;
         }
 
@@ -1062,6 +1109,7 @@ class ThemeManager {
             }
 
             .breadcrumb {
+                background: #1e1e1e;
                 border-bottom: 1px solid #3a3a3a;
             }
 
@@ -1177,11 +1225,21 @@ class ThemeManager {
 
         html, body {
             overflow-x: hidden;
+            overflow-x: clip;
             max-width: 100%;
         }
 
         * {
             box-sizing: border-box;
+        }
+
+        :root {
+            --header-bar-height: 32px;
+        }
+
+        html {
+            scroll-padding-top: var(--header-bar-height);
+            overscroll-behavior: none;
         }
 
         body {
@@ -1227,7 +1285,13 @@ class ThemeManager {
         }
 
         .sidebar-header {
-            padding: 10px 12px;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            min-height: var(--header-bar-height);
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
             border-bottom: 2px solid #999999;
             background: linear-gradient(to bottom, #f0f0f0 0%, #d8d8d8 100%);
             box-shadow: inset 0 1px 0 #fefefe, inset 0 -1px 0 #b0b0b0;
@@ -1355,8 +1419,15 @@ class ThemeManager {
 
         /* Breadcrumb Navigation */
         .breadcrumb {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: #ffffff;
             margin-bottom: 4px;
-            padding: 5px 18px;
+            min-height: var(--header-bar-height);
+            display: flex;
+            align-items: center;
+            padding: 0 18px;
             border-bottom: 2px solid #cccccc;
         }
 
@@ -1593,7 +1664,7 @@ class ThemeManager {
             }
 
             .sidebar-header {
-                padding: 10px 12px;
+                padding: 0 12px;
                 border-bottom: 2px solid #000000;
                 background: #303030;
             }
@@ -1629,6 +1700,7 @@ class ThemeManager {
             }
 
             .breadcrumb {
+                background: #1a1a1a;
                 border-bottom: 2px solid #3a3a3a;
             }
 

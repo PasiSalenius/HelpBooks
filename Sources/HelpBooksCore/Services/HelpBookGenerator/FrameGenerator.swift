@@ -118,6 +118,8 @@ class FrameGenerator {
             flex: 0 0 \(sidebarWidth)px;
             height: 100vh;
             overflow-y: auto;
+            scroll-padding-top: var(--header-bar-height);
+            overscroll-behavior: none;
             position: relative;
             background: #f5f5f7;
         }
@@ -291,7 +293,9 @@ class FrameGenerator {
             function scrollToItem(item) {
                 const sidebarRect = sidebar.getBoundingClientRect();
                 const itemRect = item.getBoundingClientRect();
-                const isAbove = itemRect.top < sidebarRect.top;
+                const header = sidebar.querySelector('.sidebar-header');
+                const visibleTop = header ? header.getBoundingClientRect().bottom : sidebarRect.top;
+                const isAbove = itemRect.top < visibleTop;
                 const isBelow = itemRect.bottom > sidebarRect.bottom;
 
                 if (isAbove || isBelow) {
